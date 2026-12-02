@@ -68,6 +68,11 @@
   #recent tr.won { font-weight:600; }
   #recent td.o { color:var(--mute); font-weight:400; }
   #recent tr.h td { color:var(--mute); font-size:.85rem; }
+  #juegos table { border-collapse:collapse; width:100%; max-width:420px; margin:6px 0; font-variant-numeric:tabular-nums; }
+  #juegos td { padding:4px 6px 4px 0; border-top:1px solid var(--line); }
+  #juegos td + td { text-align:right; white-space:nowrap; }
+  #juegos tr.h td { color:var(--mute); font-size:.85rem; border-top:0; white-space:normal; vertical-align:bottom; }
+  #juegos tr.arriba td { font-weight:600; color:var(--ok); }
   #recent td.o.won { color:var(--ink); font-weight:600; }
   .otra { margin-top:8px; }
   .otra .when { font-size:.9rem; }
@@ -364,6 +369,22 @@ const chart = (() => {
     <line class="be" x1="0" x2="${W}" y1="${y(B.breakEven)}" y2="${y(B.breakEven)}" vector-effect="non-scaling-stroke"/>
     <polyline class="s" points="${pts}" vector-effect="non-scaling-stroke"/></svg><div class="axis">${ticks}</div>`;
 })();
+// the same panel for the whole $30 ticket: Revancha and Revanchita have their own bolsas, and
+// the Revanchita's, $5 against the same 1 in 32 million, is the one that crosses its line
+const J = M.juegos(B, Object.fromEntries(Object.keys(OTRAS).map((g) => [g, otraHoy(g)])), window.MELATE.lineas || {});
+const juegosTxt = J.rows.length < 2 ? '' : (() => {
+  const nom = (g) => NOMBRE[g] || 'Melate', up = J.rows.filter((r) => r.above && r.game !== 'melate');
+  const CON = { revancha: 'el Melate', revanchita: 'el Melate y la Revancha' };   // loterianacional.gob.mx: $15, $25, $30
+  const veces = (r) => r.runs.length === 1 ? 'una vez' : `${r.runs.length} veces`;
+  const yr = (n) => (draws.find((d) => d[0] === n) || [, '?'])[1].slice(0, 4);
+  return `<div id="juegos"><h3>¿Y la ${J.rows.slice(1).map((r) => nom(r.game)).join(' y la ')}?</h3>
+  <p>Juegan con los mismos seis números, cada una con su propia bolsa y la misma probabilidad de 1 entre ${fmt(B.odds)}.</p>
+  <table><tr class="h"><td></td><td>cuesta</td><td>bolsa</td><td>trae en promedio</td></tr>${J.rows.map((r) =>
+    `<tr${r.above ? ' class="arriba"' : ''}><td>${nom(r.game)}</td><td>${r.game === 'melate' ? '' : '+'}$${r.price}</td><td>$${(r.bolsa / 1e6).toLocaleString('es-MX', { maximumFractionDigits: 1 })} mill.</td><td>${peso(r.perTicket)}</td></tr>`).join('')}</table>
+  ${up.map((r) => `<p><b>Hoy la bolsa de la ${nom(r.game)} está arriba de su línea</b> (${mill(r.breakEven)}): sus $${r.price} traen ${peso(r.perTicket)} de premio mayor en promedio.
+    Desde ${yr(r.desde[0])} ha pasado ${veces(r)}${r.runs.length > 1 ? `, esta vez desde el sorteo ${r.runs[r.runs.length - 1][0]} (${r.runs[r.runs.length - 1][2]} sorteos)` : ''}; la más alta fue de ${mill(r.peak[2])}, en ${yr(r.peak[0])}.</p>`).join('')}
+  <p>${up.length ? `Pero no se venden solas: ${up.map((r) => `la ${nom(r.game)} solo junto con ${CON[r.game]}`).join(', y ')}. ` : `Hoy ninguna pasa su línea (${J.rows.filter((r) => r.game !== 'melate').map((r) => `${nom(r.game)}: ${mill(r.breakEven)}`).join('; ')}). `}El boleto completo de $${J.price} trae ${peso(J.total)} de premio mayor en promedio.</p></div>`;
+})();
 $('bolsa').innerHTML = `<p>La bolsa del sorteo <b>${B.next}</b>, el que sigue al del ${fecha(B.last[1])}, es de <b>${mill(B.last[3])}</b>.
   Con una probabilidad de 1 entre ${fmt(B.odds)}, cada boleto de $${PRECIO} trae, en promedio:</p>
   <p class="big">${peso(B.perTicket)}</p>
@@ -374,6 +395,7 @@ $('bolsa').innerHTML = `<p>La bolsa del sorteo <b>${B.next}</b>, el que sigue al
   Eso ha pasado ${B.resets.length} veces desde 2007: un ganador cada ${Math.round(B.everyDraws)} sorteos, más o menos.
   ${B.lastReset ? `El último fue ${B.sinceReset === 0 ? 'en el sorteo más reciente, el' : 'en el sorteo'} ${B.lastReset[0]} (${fecha(B.lastReset[1])})${
     B.sinceReset === 0 ? `, que pagó ${mill(B.lastWon)}` : `, hace ${B.sinceReset} sorteo${B.sinceReset === 1 ? '' : 's'}`}.` : ''}</p>
+  ${juegosTxt}
   <p class="mute">Solo el premio mayor: los premios por 2 a 5 aciertos suman algo más, pero no vienen en el histórico oficial.
   Y aun arriba de la línea no es negocio: el premio paga impuestos, y si otro boleto también acierta, se reparte.</p>
   <p><a href="story/">¿Sale antes la bolsa grande? La historia, sorteo por sorteo →</a></p>`;

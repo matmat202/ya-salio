@@ -93,6 +93,21 @@
              medianRise: rises[Math.floor(rises.length / 2)], series: m.map((d) => [d[0], d[3]]) };
   }
 
+  // The three games on one $30 ticket, each jackpot against its own price: Melate (B, from
+  // bolsa()) and every side game whose newest draw the page holds (hoy: game -> its newest row
+  // [n, date, six, bolsa]; lineas: build.py's per-game stretches above the line). A side game
+  // with no bolsa today is left out rather than read as $0. `total` is the whole ticket.
+  function juegos(B, hoy, lineas) {
+    const rows = [{ game: 'melate', price: B.price, bolsa: B.last[3], perTicket: B.perTicket, breakEven: B.breakEven, runs: B.runs.map((r) => [r[0][0], r[r.length - 1][0], r.length]) }];
+    for (const [g, r] of Object.entries(hoy)) {
+      const L = lineas[g];
+      if (!L || !r[3]) continue;
+      rows.push({ game: g, price: L.precio, bolsa: r[3], perTicket: r[3] / B.odds, breakEven: L.precio * B.odds, runs: L.runs, peak: L.peak, desde: L.desde });
+    }
+    for (const r of rows) r.above = r.bolsa >= r.breakEven;
+    return { rows, price: rows.reduce((a, r) => a + r.price, 0), total: rows.reduce((a, r) => a + r.perTicket, 0) };
+  }
+
   // Melate is drawn Wednesday, Friday and Sunday at 21:00, Mexico City (no gap in the CSV since
   // mid-2021). Given the newest draw this page holds and today's date there, list the draw days
   // since that the page cannot know about (today's is not one: it has not been drawn yet, or its
@@ -198,6 +213,6 @@
     return { list: out, slot: Math.min(i, list.length) };
   }
 
-  const api = { prize, recent, PRIZES, OTRAS, prizeOtra, prizeHistory, parseTicket, parseTickets, keepTicket, MAXBOLETOS, schedule, bolsa, comb, poolOf, repeats, expectedRepeats, replay, STRATEGIES, myTicket, hasConsecutive, pConsecutive, freq, sameBall };
+  const api = { prize, recent, PRIZES, OTRAS, prizeOtra, prizeHistory, parseTicket, parseTickets, keepTicket, MAXBOLETOS, schedule, bolsa, juegos, comb, poolOf, repeats, expectedRepeats, replay, STRATEGIES, myTicket, hasConsecutive, pConsecutive, freq, sameBall };
   if (typeof module !== 'undefined') module.exports = api; else root.Melate = api;
 })(this);
