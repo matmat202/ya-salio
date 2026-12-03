@@ -75,6 +75,15 @@
      30px past the viewport. The bolsa is the only cell with a unit word to break, and at
      .92rem (what #recent already uses) it still fits with a four-digit millions jackpot. */
   #juegos td:nth-child(3) { white-space:normal; }
+  /* At 1.5x text (Android's largest font step, what text-spacing's `big` mode applies)
+     the four columns are 388px against a 345px viewport and NOTHING in the table can give:
+     letting every cell wrap leaves it at 388, because the cells are already at min-content
+     and 'Revanchita'/'promedio' are single words. So the table scrolls inside its own box
+     rather than taking the page with it -- an ancestor with overflow-x other than visible
+     is what narrow-reflow/check.cjs treats as holding an overflow. tabindex makes the
+     scroll region reachable by keyboard, which a scrollable box owes. */
+  #juegos .tscroll { overflow-x:auto; }
+  #juegos .tscroll:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
   #juegos tr.h td { color:var(--mute); font-size:.85rem; border-top:0; white-space:normal; vertical-align:bottom; }
   #juegos tr.arriba td { font-weight:600; color:var(--ok); }
   #recent td.o.won { color:var(--ink); font-weight:600; }
@@ -383,8 +392,8 @@ const juegosTxt = J.rows.length < 2 ? '' : (() => {
   const yr = (n) => (draws.find((d) => d[0] === n) || [, '?'])[1].slice(0, 4);
   return `<div id="juegos"><h3>¿Y la ${J.rows.slice(1).map((r) => nom(r.game)).join(' y la ')}?</h3>
   <p>Juegan con los mismos seis números, cada una con su propia bolsa y la misma probabilidad de 1 entre ${fmt(B.odds)}.</p>
-  <table><tr class="h"><td></td><td>cuesta</td><td>bolsa</td><td>trae en promedio</td></tr>${J.rows.map((r) =>
-    `<tr${r.above ? ' class="arriba"' : ''}><td>${nom(r.game)}</td><td>${r.game === 'melate' ? '' : '+'}$${r.price}</td><td>$${(r.bolsa / 1e6).toLocaleString('es-MX', { maximumFractionDigits: 1 })} mill.</td><td>${peso(r.perTicket)}</td></tr>`).join('')}</table>
+  <div class="tscroll" tabindex="0" role="group" aria-label="Precio, bolsa y premio promedio de cada juego"><table><tr class="h"><td></td><td>cuesta</td><td>bolsa</td><td>trae en promedio</td></tr>${J.rows.map((r) =>
+    `<tr${r.above ? ' class="arriba"' : ''}><td>${nom(r.game)}</td><td>${r.game === 'melate' ? '' : '+'}$${r.price}</td><td>$${(r.bolsa / 1e6).toLocaleString('es-MX', { maximumFractionDigits: 1 })} mill.</td><td>${peso(r.perTicket)}</td></tr>`).join('')}</table></div>
   ${up.map((r) => `<p><b>Hoy la bolsa de la ${nom(r.game)} está arriba de su línea</b> (${mill(r.breakEven)}): sus $${r.price} traen ${peso(r.perTicket)} de premio mayor en promedio.
     Desde ${yr(r.desde[0])} ha pasado ${veces(r)}${r.runs.length > 1 ? `, esta vez desde el sorteo ${r.runs[r.runs.length - 1][0]} (${r.runs[r.runs.length - 1][2]} sorteos)` : ''}; la más alta fue de ${mill(r.peak[2])}, en ${yr(r.peak[0])}.</p>`).join('')}
   <p>${up.length ? `Pero no se venden solas: ${up.map((r) => `la ${nom(r.game)} solo junto con ${CON[r.game]}`).join(', y ')}. ` : `Hoy ninguna pasa su línea (${J.rows.filter((r) => r.game !== 'melate').map((r) => `${nom(r.game)}: ${mill(r.breakEven)}`).join('; ')}). `}El boleto completo de $${J.price} trae ${peso(J.total)} de premio mayor en promedio.</p></div>`;
