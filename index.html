@@ -178,7 +178,10 @@ const NOMBRE = { revancha: 'Revancha', revanchita: 'Revanchita' };
 const otraHoy = (g) => OTRAS[g][OTRAS[g].length - 1];
 const mill1 = (x) => `$${(x / 1e6).toLocaleString('es-MX', { maximumFractionDigits: 1 })} millones`;
 const otrasBalls = Object.keys(OTRAS).map((g) => `<div class="draw otra"><div class="when"><b>${NOMBRE[g]}</b></div>${balls(otraHoy(g)[2])}</div>`).join('');
-const bolsas = Object.keys(OTRAS).length && newest[3] ? `<p class="mute" id="bolsas">Bolsas del próximo sorteo: Melate ${mill1(newest[3])}${
+// a page behind the draws (S.missed) still holds the bolsas of the draw after its newest one,
+// but that draw has been played: it is named, in the past, never as "el próximo"
+const jugado = S.missed.length ? `${dia(S.missed[0])} ${Number(S.missed[0].slice(8))}` : '';
+const bolsas = Object.keys(OTRAS).length && newest[3] ? `<p class="mute" id="bolsas">${jugado ? `Bolsas del sorteo ${newest[0] + 1}, que ya se jugó (${jugado}):` : 'Bolsas del próximo sorteo:'} Melate ${mill1(newest[3])}${
   Object.keys(OTRAS).map((g) => otraHoy(g)[3] ? ` · ${NOMBRE[g]} ${mill1(otraHoy(g)[3])}` : '').join('')}.</p>` : '';
 $('latest').innerHTML = `<div class="draw"><div class="when"><b>Último sorteo: ${newest[0]}</b>${dia(newest[1])} ${fecha(newest[1])}</div>${balls(newest[2], null, newest[4], true)}</div>
   ${otrasBalls}${bolsas}
@@ -394,12 +397,16 @@ const juegosTxt = J.rows.length < 2 ? '' : (() => {
   <p>Juegan con los mismos seis números, cada una con su propia bolsa y la misma probabilidad de 1 entre ${fmt(B.odds)}.</p>
   <div class="tscroll" tabindex="0" role="group" aria-label="Precio, bolsa y premio promedio de cada juego"><table><tr class="h"><td></td><td>cuesta</td><td>bolsa</td><td>trae en promedio</td></tr>${J.rows.map((r) =>
     `<tr${r.above ? ' class="arriba"' : ''}><td>${nom(r.game)}</td><td>${r.game === 'melate' ? '' : '+'}$${r.price}</td><td>$${(r.bolsa / 1e6).toLocaleString('es-MX', { maximumFractionDigits: 1 })} mill.</td><td>${peso(r.perTicket)}</td></tr>`).join('')}</table></div>
-  ${up.map((r) => `<p><b>Hoy la bolsa de la ${nom(r.game)} está arriba de su línea</b> (${mill(r.breakEven)}): sus $${r.price} traen ${peso(r.perTicket)} de premio mayor en promedio.
+  ${up.map((r) => `<p><b>${jugado ? `En el sorteo ${B.next} la bolsa de la ${nom(r.game)} estaba` : `Hoy la bolsa de la ${nom(r.game)} está`} arriba de su línea</b> (${mill(r.breakEven)}): sus $${r.price} ${jugado ? 'traían' : 'traen'} ${peso(r.perTicket)} de premio mayor en promedio.
     Desde ${yr(r.desde[0])} ha pasado ${veces(r)}${r.runs.length > 1 ? `, esta vez desde el sorteo ${r.runs[r.runs.length - 1][0]} (${r.runs[r.runs.length - 1][2]} sorteos)` : ''}; la más alta fue de ${mill(r.peak[2])}, en ${yr(r.peak[0])}.</p>`).join('')}
-  <p>${up.length ? `Pero no se venden solas: ${up.map((r) => `la ${nom(r.game)} solo junto con ${CON[r.game]}`).join(', y ')}. ` : `Hoy ninguna pasa su línea (${J.rows.filter((r) => r.game !== 'melate').map((r) => `${nom(r.game)}: ${mill(r.breakEven)}`).join('; ')}). `}El boleto completo de $${J.price} trae ${peso(J.total)} de premio mayor en promedio.</p></div>`;
+  <p>${up.length ? `Pero no se venden solas: ${up.map((r) => `la ${nom(r.game)} solo junto con ${CON[r.game]}`).join(', y ')}. ` : `${jugado ? `En el sorteo ${B.next} ninguna pasaba` : 'Hoy ninguna pasa'} su línea (${J.rows.filter((r) => r.game !== 'melate').map((r) => `${nom(r.game)}: ${mill(r.breakEven)}`).join('; ')}). `}El boleto completo de $${J.price} ${jugado ? 'traía' : 'trae'} ${peso(J.total)} de premio mayor en promedio.</p></div>`;
 })();
-$('bolsa').innerHTML = `<p>La bolsa del sorteo <b>${B.next}</b>, el que sigue al del ${fecha(B.last[1])}, es de <b>${mill(B.last[3])}</b>.
-  Con una probabilidad de 1 entre ${fmt(B.odds)}, cada boleto de $${PRECIO} trae, en promedio:</p>
+$('bolsa').innerHTML = `<p>${jugado
+  ? `La bolsa del sorteo <b>${B.next}</b>, que ya se jugó el ${dia(S.missed[0])} ${fecha(S.missed[0])}, era de <b>${mill(B.last[3])}</b>
+  (esta página todavía no tiene ese resultado ni la bolsa de hoy; los dos están en <a href="${OFICIAL}">la Lotería Nacional</a>).
+  Con una probabilidad de 1 entre ${fmt(B.odds)}, cada boleto de $${PRECIO} traía, en promedio:`
+  : `La bolsa del sorteo <b>${B.next}</b>, el que sigue al del ${fecha(B.last[1])}, es de <b>${mill(B.last[3])}</b>.
+  Con una probabilidad de 1 entre ${fmt(B.odds)}, cada boleto de $${PRECIO} trae, en promedio:`}</p>
   <p class="big">${peso(B.perTicket)}</p>
   <p>de premio mayor. Para que el premio mayor solo valiera los $${PRECIO}, la bolsa tendría que llegar a <b>${mill(B.breakEven)}</b>.
   Desde 2007 ha pasado ${B.runs.length === 1 ? 'una vez' : `${B.runs.length} veces`}: ${runsTxt.join(', ')}, con un máximo de ${mill(B.peak[3])} en el sorteo ${B.peakDraw}${(d => d ? ` (${fecha(d[1])})` : '')(draws.find((d) => d[0] === B.peakDraw))}.</p>
