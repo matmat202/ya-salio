@@ -128,7 +128,7 @@
   <div class="card" id="stratout"></div>
 
   <h2>¿Y tus números?</h2>
-  <p>Toca seis números: los de siempre, los cumpleaños de la familia, lo que quieras. Te decimos qué les habría tocado en cada sorteo desde 1984. Si juegas varios boletos, guárdalos todos: arriba verás cómo le fue a cada uno.</p>
+  <p>Toca seis números: los de siempre, los cumpleaños de la familia, lo que quieras. Te decimos qué les habría tocado en cada sorteo desde 1984. Si juegas varios boletos, guárdalos todos: arriba verás cómo le fue a cada uno. ¿Juegas una combinación múltiple? Marca tus 7, 8, 9 o 10 números.</p>
   <div class="grid" id="grid"></div>
   <div class="row"><button id="clear">Borrar</button> <button id="lucky">Seis al azar</button></div>
   <div id="boletos"></div>
@@ -253,13 +253,22 @@ function remember(six) {
     + otrosSay(six);
   renderBoletos(six);
 }
+// A ticket of 7 to 10 numbers is a combinación múltiple: every six among them, C(k,6) tickets.
+// Its lines count winning combinations and sum their fixed prizes instead of naming one prize.
+const multi = (six) => six.length > 6;
+const deTus = (six) => (multi(six) ? `de tus ${six.length}` : 'de 6');
+const nComb = (six) => M.comb(six.length, 6);
+const catsSay = (P, ord) => P.cats.map((v, c) => [v, c]).filter(([v, c]) => c && v).map(([v, c]) => `${v} de ${c}.${ord}`).join(', ');
+const multiWon = (P, ord) => `${fmt(P.won)} de ${fmt(P.combos)} con premio${P.won ? ` (${catsSay(P, ord)})` : ''}${P.pesos ? `: ${pesos(P.pesos)}` : ''}${P.big ? `${P.pesos ? ' más' : ':'} ${P.big} de premio variable` : ''}`;
 // every other kept six against the newest draw: Melate hits and prize, then the side games
 function otrosSay(six) {
   const rest = saved.filter((t) => !six || key6(t) !== key6(six)); if (!rest.length) return '';
   const G = Object.keys(OTRAS);
-  const one = (t) => { const P = M.prize(t, newest);
-    const mel = `Melate, <b>${P.k} de 6</b>${P.ad ? ' + ad.' : ''}${P.cat ? `: ${P.amount ? pesos(P.amount) : `${P.cat}.ª categoría`}` : ''}`;
-    const ot = G.map((g) => { const p = M.prizeOtra(g, t, otraHoy(g)[2]); return `${NOMBRE[g]} ${p.k}${p.cat ? `: ${p.amount ? pesos(p.amount) : `${p.cat}.º lugar`}` : ''}`; });
+  const one = (t) => { const mu = multi(t), P = mu ? M.prizeMulti(t, newest) : M.prize(t, newest);
+    const mel = `Melate, <b>${P.k} ${deTus(t)}</b>${P.ad ? ' + ad.' : ''}${mu ? `: ${P.won} de ${P.combos} combinaciones con premio${P.pesos ? `, ${pesos(P.pesos)}` : ''}${P.big ? `, ${P.big} variable` : ''}`
+      : P.cat ? `: ${P.amount ? pesos(P.amount) : `${P.cat}.ª categoría`}` : ''}`;
+    const ot = G.map((g) => { const p = mu ? M.prizeOtraMulti(g, t, otraHoy(g)[2]) : M.prizeOtra(g, t, otraHoy(g)[2]);
+      return `${NOMBRE[g]} ${p.k}${p.cat ? `: ${p.amount ? pesos(p.amount) : mu ? `${p.big} de premio variable` : `${p.cat}.º lugar`}` : ''}`; });
     return `<div class="otro${P.cat ? ' won' : ''}">${balls(t, newest[2], newest[4])}<p>${[mel, ...ot].join(' · ')}</p></div>`; };
   return `<div class="draw" id="otros"><div class="when"><b>${six ? (rest.length === 1 ? 'Tu otro boleto' : `Tus otros ${rest.length} boletos`) : 'Tus boletos'} en este sorteo</b></div>${rest.map(one).join('')}</div>`;
 }
@@ -285,21 +294,29 @@ function recentSay(six) {
   const ohead = R.otrasWon ? `premio en <b>${R.otrasWon}</b>${R.otrasPesos ? ` (${pesos(R.otrasPesos)}${R.otrasBig ? ', más uno grande' : ''})` : ' (de los grandes)'}` : 'ningún premio';
   return `<details id="recent"><summary>Tus números en los últimos ${RECIENTES} sorteos: ${head}${G.length ? `. En Revancha y Revanchita, ${ohead}` : ''}</summary>
     <table>${G.length ? `<tr class="h"><td></td><td></td><td>Melate</td><td></td><td>${G.map((g) => (g === 'revancha' ? 'Rev.' : 'Rvta.')).join(' · ')}</td></tr>` : ''}${
-      R.rows.map((r) => `<tr${r.cat ? ' class="won"' : ''}><td>${r.draw[0]}</td><td>${corta(r.draw[1])}</td><td>${G.length ? r.k : `${r.k} de 6`}${r.ad ? ' + ad.' : ''}</td><td>${
+      R.rows.map((r) => `<tr${r.cat ? ' class="won"' : ''}><td>${r.draw[0]}</td><td>${corta(r.draw[1])}</td><td>${G.length ? r.k : `${r.k} ${deTus(six)}`}${r.ad ? ' + ad.' : ''}</td><td>${
       r.cat ? (r.amount ? pesos(r.amount) : `${r.cat}.ª cat.`) : '—'}</td>${G.length ? cell(r.otras) : ''}</tr>`).join('')}</table>
-    ${G.length ? '<p class="mute">Rev. y Rvta.: aciertos en Revancha y Revanchita, si los jugaste. Revanchita solo paga los seis.</p>' : ''}</details>`;
+    ${G.length ? '<p class="mute">Rev. y Rvta.: aciertos en Revancha y Revanchita, si los jugaste. Revanchita solo paga los seis.</p>' : ''}${
+      multi(six) ? `<p class="mute">Aciertos entre tus ${six.length} números; el premio suma tus ${nComb(six)} combinaciones.</p>` : ''}</details>`;
 }
 // the same six in tonight's Revancha and Revanchita: a ticket that paid $30 plays all three
 function otrasSay(six) {
   const G = Object.keys(OTRAS); if (!G.length) return '';
-  const say = (g) => { const p = M.prizeOtra(g, six, otraHoy(g)[2]);
+  const say = (g) => { if (multi(six)) { const p = M.prizeOtraMulti(g, six, otraHoy(g)[2]); return `${NOMBRE[g]}, <b>${p.k} ${deTus(six)}</b>: ${multiWon(p, 'º')}`; }
+    const p = M.prizeOtra(g, six, otraHoy(g)[2]);
     return `${NOMBRE[g]}, <b>${p.k} de 6</b>${p.cat ? `: premio de ${p.cat}.º lugar${p.amount ? `, ${pesos(p.amount)}` : ', variable'}` : ''}`; };
   return `<p id="otrasmine">Si jugaste también: ${G.map(say).join('; ')}.${G.some((g) => !M.prizeOtra(g, six, otraHoy(g)[2]).cat) ? ' <span class="mute">Revancha paga desde 2 aciertos; Revanchita solo los seis.</span>' : ''}</p>`;
 }
 // "2 de 6" alone does not say that 2 hits is a prize: the top card names the category it wins.
-const prizeLine = (six) => { const P = M.prize(six, newest); return `${P.k} de 6${P.ad ? ', más el adicional,' : ''} en este sorteo`; };
+const prizeLine = (six) => { const P = M.prize(M.best6(six, newest), newest); return `${M.sameBall(six, newest[2])} ${deTus(six)}${P.ad ? ', más el adicional,' : ''} en este sorteo`; };
 const pesos = (x) => '$' + x.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function prizeSay(six) {
+  if (multi(six)) {
+    const P = M.prizeMulti(six, newest);
+    if (!P.won) return `<p class="mute" id="prize">Sin premio en ninguna de tus ${fmt(P.combos)} combinaciones: el más chico pide 2 aciertos.</p>`;
+    return `<p class="prize" id="prize">Tu combinación múltiple: ${multiWon(P, 'ª')}${P.big ? ' (cuánto paga depende de las ventas del sorteo)' : ''}.</p>
+    <p class="mute">Confírmalo con tu boleto en <a href="${OFICIAL}">la Lotería Nacional</a>: aquí solo comparamos los números que guardaste.</p>`;
+  }
   const P = M.prize(six, newest);
   if (!P.cat) return `<p class="mute" id="prize">Sin premio: el más chico pide 2 aciertos.</p>`;
   return `<p class="prize" id="prize">Eso gana premio de ${P.cat}.ª categoría${P.amount ? `: ${pesos(P.amount)} por boleto` : `; cuánto paga depende de las ventas del sorteo`}.</p>
@@ -319,14 +336,15 @@ function renderMine() {
   if (pick.length < 6) { remember(null); $('mine').innerHTML = `<p class="mute">Faltan ${6 - pick.length} número${6 - pick.length === 1 ? '' : 's'}.</p>`; return; }
   const six = [...pick].sort((a, b) => a - b), r = M.myTicket(draws, pools, six), d = r.best.draw;
   remember(six);
-  const three = r.hits[3] + r.hits[4] + r.hits[5] + r.hits[6];
-  $('mine').innerHTML = `${balls(six)}
+  const three = r.hits[3] + r.hits[4] + r.hits[5] + r.hits[6], C = nComb(six);
+  $('mine').innerHTML = `${balls(six)}${multi(six) ? `
+    <p id="multisay">Combinación múltiple: tus ${six.length} números son <b>${fmt(C)} combinaciones</b> de seis. Cuesta ${pesos(15 * C)} solo con Melate (${pesos(25 * C)} con Revancha).</p>` : ''}
     <p>Jugado en ${fmt(r.tot)} sorteos${r.tot < draws.length ? ` (los que ya tenían el ${Math.max(...six)} en la urna)` : ''}:</p>
-    <p>Seis aciertos: <b>${r.hits[6]}</b> · cinco: <b>${r.hits[5]}</b> · cuatro: <b>${r.hits[4]}</b> · tres: <b>${r.hits[3]}</b> · dos: <b>${fmt(r.hits[2])}</b> · ninguno: <b>${fmt(r.hits[0])}</b></p>
+    <p>${multi(six) ? `De los seis números de cada sorteo, cuántos estaban entre tus ${six.length}. ` : ''}Seis aciertos: <b>${r.hits[6]}</b> · cinco: <b>${r.hits[5]}</b> · cuatro: <b>${r.hits[4]}</b> · tres: <b>${r.hits[3]}</b> · dos: <b>${fmt(r.hits[2])}</b> · ninguno: <b>${fmt(r.hits[0])}</b></p>
     <p id="minewon">${wonSay(M.prizeHistory(draws, pools, six))}</p>
     <p>Tu mejor sorteo fue el <b>${d[0]}</b> (${fecha(d[1])}), con ${r.best.k} acierto${r.best.k === 1 ? '' : 's'}:</p>${balls(d[2], six)}
-    <p>En el último sorteo (${newest[0]}, ${fecha(newest[1])}): <b>${six.filter((x) => newest[2].includes(x)).length}</b> de 6.</p>
-    <p class="mute">Tres o más en ${pct(three / r.tot, 2)} de los sorteos. Cualquier boleto ronda lo mismo.</p>
+    <p>En el último sorteo (${newest[0]}, ${fecha(newest[1])}): <b>${six.filter((x) => newest[2].includes(x)).length}</b> ${deTus(six)}.</p>
+    <p class="mute">Tres o más en ${pct(three / r.tot, 2)} de los sorteos. ${multi(six) ? `Cualquier combinación de ${six.length} números ronda lo mismo, y cuesta ${fmt(C)} boletos.` : 'Cualquier boleto ronda lo mismo.'}</p>
     <div class="row"><button id="share">Compartir mis números</button></div>
     <p class="mute" id="sharesay">${tapped || !fromHash ? 'Tus números se quedan guardados en este teléfono: la próxima vez que entres, arriba verás cómo les fue en el último sorteo.'
       : 'Son los números del enlace que te mandaron. Toca los tuyos para guardarlos en este teléfono.'}</p>`;
@@ -340,7 +358,7 @@ $('mine').onclick = async (ev) => {
   } catch (e) { if (e.name !== 'AbortError') say.textContent = `Copia este enlace: ${url}`; }
 };
 $('grid').onclick = (ev) => { const n = +(ev.target.dataset && ev.target.dataset.n); if (!n) return; tapped = true;
-  const i = pick.indexOf(n); if (i >= 0) pick.splice(i, 1); else if (pick.length < 6) pick.push(n); renderMine(); };
+  const i = pick.indexOf(n); if (i >= 0) pick.splice(i, 1); else if (pick.length < M.MAXNUMS) pick.push(n); renderMine(); };
 // Borrar takes the six off the grid and, if it was kept, off the phone
 $('clear').onclick = () => { if (slot < saved.length) { saved = saved.filter((_, i) => i !== slot); persist(); }
   pick.length = 0; slot = saved.length; renderMine(); };

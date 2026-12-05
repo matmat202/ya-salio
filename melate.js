@@ -145,18 +145,54 @@
     return { k, ad, cat: i < 0 ? 0 : i + 1, amount: i < 0 ? null : PRIZES[i][2] };
   }
 
+  // A combinación múltiple: 7 to 10 numbers on one ticket buy every six among them, C(k,6)
+  // tickets at $15 each (7 -> 7 for $105 ... 10 -> 210 for $3,150; loterianacional.gob.mx/Melate/Melate,
+  // read 2026-12-05). A plain ticket is the k = 6 case: one combination, itself.
+  const MAXNUMS = 10;
+  function combos(nums) {
+    const out = [], cur = [];
+    const go = (s) => { if (cur.length === 6) { out.push(cur.slice()); return; }
+      for (let i = s; i <= nums.length - (6 - cur.length); i++) { cur.push(nums[i]); go(i + 1); cur.pop(); } };
+    go(0); return out;
+  }
+  // Every combination of `nums` scored on its own: cats[c] = how many land in category c
+  // (cats[0] = no prize), `pesos` their fixed prizes summed, `big` how many won a variable one,
+  // `cat` the best category any of them reached, `amount` the fixed pesos (null when none).
+  // table: PRIZES or one of OTRAS, [hits, (adicional,) pesos or null]; pesos is the last field
+  function tally(cs, score, table) {
+    const cats = new Array(table.length + 1).fill(0); let pesos = 0;
+    for (const c of cs) { const p = score(c); cats[p.cat]++; pesos += p.amount || 0; }
+    const best = cats.findIndex((v, i) => i && v);
+    return { combos: cs.length, cats, won: cs.length - cats[0], pesos, amount: pesos || null, cat: best < 0 ? 0 : best,
+             big: table.reduce((s, row, i) => s + (row[row.length - 1] == null ? cats[i + 1] : 0), 0) };
+  }
+  function prizeMulti(nums, d) {
+    return { k: sameBall(nums, d[2]), ad: d[4] != null && nums.includes(d[4]), ...tally(combos(nums), (c) => prize(c, d), PRIZES) };
+  }
+  function prizeOtraMulti(game, nums, drawn) {
+    return { k: sameBall(nums, drawn), ...tally(combos(nums), (c) => prizeOtra(game, c, drawn), OTRAS[game]) };
+  }
+  // The single best six a ticket of k numbers holds against draw d: every hit, then the
+  // adicional if the ticket has it and there is room, then the ticket's other numbers.
+  function best6(nums, d) {
+    if (nums.length === 6) return nums;
+    const hit = nums.filter((x) => d[2].includes(x)), ad = d[4] != null && nums.includes(d[4]) && hit.length < 6 ? [d[4]] : [];
+    return [...hit, ...ad, ...nums.filter((x) => !hit.includes(x) && !ad.includes(x))].slice(0, 6);
+  }
+
   // A fixed ticket under today's nine categories in every draw it could have been played in:
-  // how many draws each category (cat[1..9]; cat[0] = no prize), and how many prizes a ticket
-  // drawn at random would expect over the same draws: P(2+ hits) = 1 - P(0) - P(1) in each urn.
+  // how many draws each category (cat[1..9]; cat[0] = no prize; for a múltiple, the best of its
+  // combinations), and how many prize draws a random ticket of as many numbers would expect over
+  // the same draws: P(2+ of the six among its k) = 1 - P(0) - P(1) in each urn.
   // Counts, not pesos: the fixed amounts are today's, and old draws paid in other money.
   function prizeHistory(draws, pools, six) {
-    const cat = new Array(PRIZES.length + 1).fill(0);
+    const cat = new Array(PRIZES.length + 1).fill(0), k = six.length;
     let tot = 0, expected = 0;
-    const pAny = (N) => 1 - (comb(N - 6, 6) + 6 * comb(N - 6, 5)) / comb(N, 6);
+    const pAny = (N) => 1 - (comb(N - k, 6) + k * comb(N - k, 5)) / comb(N, 6);
     for (const d of draws) {
       const N = poolOf(pools, d[0]);
       if (Math.max(...six) > N) continue;
-      tot++; expected += pAny(N); cat[prize(six, d).cat]++;
+      tot++; expected += pAny(N); cat[prize(best6(six, d), d).cat]++;
     }
     const won = tot - cat[0];
     return { cat, tot, won, expected, fixed: cat.slice(6).reduce((a, b) => a + b, 0) };
@@ -169,22 +205,25 @@
   // got in Revancha and Revanchita that night, matched by draw number (null where not held);
   // their prizes are counted apart, since not every ticket plays them.
   function recent(draws, six, n, otras) {
+    const multi = six.length > 6;
     const rows = draws.slice(-n).reverse().map((d) => {
       const o = {};
-      for (const g of Object.keys(otras || {})) { const e = otras[g].find((x) => x[0] === d[0]); o[g] = e ? prizeOtra(g, six, e[2]) : null; }
-      return { draw: d, ...prize(six, d), otras: o };
+      for (const g of Object.keys(otras || {})) { const e = otras[g].find((x) => x[0] === d[0]); o[g] = e ? (multi ? prizeOtraMulti(g, six, e[2]) : prizeOtra(g, six, e[2])) : null; }
+      return { draw: d, ...(multi ? prizeMulti(six, d) : prize(six, d)), otras: o };
     });
+    // a múltiple's row sums all its combinations (`pesos`, `big`); a plain six is its one prize
+    const pz = (p) => (multi ? p.pesos : p.amount || 0), bg = (p) => (multi ? p.big > 0 : p.amount == null);
     const won = rows.filter((r) => r.cat);
     const owon = rows.flatMap((r) => Object.values(r.otras).filter((p) => p && p.cat));
-    return { rows, won: won.length, pesos: won.reduce((s, r) => s + (r.amount || 0), 0), big: won.some((r) => r.amount == null),
-             otrasWon: owon.length, otrasPesos: owon.reduce((s, p) => s + (p.amount || 0), 0), otrasBig: owon.some((p) => p.amount == null) };
+    return { rows, won: won.length, pesos: won.reduce((s, r) => s + pz(r), 0), big: won.some(bg),
+             otrasWon: owon.length, otrasPesos: owon.reduce((s, p) => s + pz(p), 0), otrasBig: owon.some(bg) };
   }
 
-  // A saved or shared ticket ("8-12-15-18-20-34", from the URL hash or localStorage): six
-  // distinct whole numbers in 1..n, sorted, or null. Anything else is ignored, never half-used.
+  // A saved or shared ticket ("8-12-15-18-20-34", from the URL hash or localStorage): six to
+  // MAXNUMS distinct whole numbers in 1..n, sorted, or null. Anything else is ignored, never half-used.
   function parseTicket(str, n) {
     const parts = String(str || '').split(/[^0-9]+/).filter(Boolean);
-    if (parts.length !== 6) return null;
+    if (parts.length < 6 || parts.length > MAXNUMS) return null;
     const six = parts.map(Number).sort((a, b) => a - b);
     if (six.some((x, i) => !Number.isInteger(x) || x < 1 || x > n || six[i - 1] === x)) return null;
     return six;
@@ -213,6 +252,6 @@
     return { list: out, slot: Math.min(i, list.length) };
   }
 
-  const api = { prize, recent, PRIZES, OTRAS, prizeOtra, prizeHistory, parseTicket, parseTickets, keepTicket, MAXBOLETOS, schedule, bolsa, juegos, comb, poolOf, repeats, expectedRepeats, replay, STRATEGIES, myTicket, hasConsecutive, pConsecutive, freq, sameBall };
+  const api = { prize, recent, combos, prizeMulti, prizeOtraMulti, best6, MAXNUMS, PRIZES, OTRAS, prizeOtra, prizeHistory, parseTicket, parseTickets, keepTicket, MAXBOLETOS, schedule, bolsa, juegos, comb, poolOf, repeats, expectedRepeats, replay, STRATEGIES, myTicket, hasConsecutive, pConsecutive, freq, sameBall };
   if (typeof module !== 'undefined') module.exports = api; else root.Melate = api;
 })(this);
