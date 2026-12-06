@@ -219,6 +219,25 @@
              otrasWon: owon.length, otrasPesos: owon.reduce((s, p) => s + pz(p), 0), otrasBig: owon.some(bg) };
   }
 
+  // A ticket in every draw of a side game (draws.js `historia`: [first draw, [six, ...]]) it could
+  // have been played in: hits as myTicket, its best draw dated from Melate's row of the same
+  // number, and how many draws pay something under the game's table today (a múltiple's best
+  // six holds every hit, so a draw pays when its hit count is a row of the table).
+  function otraHistory(game, H, draws, pools, nums) {
+    if (!H || !H.length) return null;
+    const [first, sixes] = H, hits = [0, 0, 0, 0, 0, 0, 0], best = { k: -1 }, top = Math.max(...nums);
+    let won = 0, from = null;
+    sixes.forEach((six, i) => {
+      const n = first + i;
+      if (top > poolOf(pools, n)) return;
+      if (from == null) from = n;
+      const k = sameBall(nums, six); hits[k]++;
+      if (OTRAS[game].some(([h]) => h === k)) won++;
+      if (k > best.k) Object.assign(best, { k, draw: [n, draws[n - 1][1], six] });
+    });
+    return { hits, best, won, from, tot: hits.reduce((a, b) => a + b, 0) };
+  }
+
   // A saved or shared ticket ("8-12-15-18-20-34", from the URL hash or localStorage): six to
   // MAXNUMS distinct whole numbers in 1..n, sorted, or null. Anything else is ignored, never half-used.
   function parseTicket(str, n) {
@@ -252,6 +271,6 @@
     return { list: out, slot: Math.min(i, list.length) };
   }
 
-  const api = { prize, recent, combos, prizeMulti, prizeOtraMulti, best6, MAXNUMS, PRIZES, OTRAS, prizeOtra, prizeHistory, parseTicket, parseTickets, keepTicket, MAXBOLETOS, schedule, bolsa, juegos, comb, poolOf, repeats, expectedRepeats, replay, STRATEGIES, myTicket, hasConsecutive, pConsecutive, freq, sameBall };
+  const api = { prize, recent, combos, prizeMulti, prizeOtraMulti, best6, MAXNUMS, PRIZES, OTRAS, prizeOtra, prizeHistory, otraHistory, parseTicket, parseTickets, keepTicket, MAXBOLETOS, schedule, bolsa, juegos, comb, poolOf, repeats, expectedRepeats, replay, STRATEGIES, myTicket, hasConsecutive, pConsecutive, freq, sameBall };
   if (typeof module !== 'undefined') module.exports = api; else root.Melate = api;
 })(this);

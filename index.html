@@ -331,6 +331,21 @@ function wonSay(h) {
     ${big ? `${fmt(h.fixed)} de esos fueron premio fijo de 2 o 3 aciertos (hoy, de ${lo} a ${hi}), y ${fmt(big)} de 4 o más.`
       : `Todos fueron premio fijo de 2 o 3 aciertos: hoy, de ${lo} a ${hi}.`}`;
 }
+// The same ticket in every Revancha and Revanchita draw: most tickets carry both, and the top
+// card's last-10 strip is all they showed before.
+const HIST = Object.fromEntries(Object.entries(window.MELATE.historia || {}).filter(([g, H]) => H.length && OTRAS[g]));
+function otrasHistSay(nums) {
+  return Object.keys(HIST).map((g) => {
+    const h = M.otraHistory(g, HIST[g], draws, pools, nums);
+    if (!h || !h.tot) return '';
+    const all = HIST[g][1].length, rvta = g === 'revanchita', b = h.best.draw;
+    return `<p class="otrahist" id="hist-${g}"><b>${NOMBRE[g]}</b>, en ${h.tot < all ? `los ${fmt(h.tot)} sorteos que ya tenían el ${Math.max(...nums)}` : `sus ${fmt(h.tot)} sorteos`} (desde ${draws[h.from - 1][1].slice(0, 4)}):
+      seis: <b>${h.hits[6]}</b> · cinco: <b>${h.hits[5]}</b> · cuatro: <b>${h.hits[4]}</b> · tres: <b>${fmt(h.hits[3])}</b>.
+      ${rvta ? (h.won ? `Se habría llevado la bolsa en <b>${h.won}</b>.` : 'Solo paga los seis: nunca habría ganado.')
+        : `Con los premios de hoy (paga desde 2 aciertos), habría ganado algo en <b>${fmt(h.won)}</b>.`}
+      Su mejor sorteo: el ${b[0]} (${fecha(b[1])}), con ${h.best.k}.</p>`;
+  }).join('');
+}
 function renderMine() {
   document.querySelectorAll('#grid button').forEach((b) => b.setAttribute('aria-pressed', String(pick.includes(+b.dataset.n))));
   if (pick.length < 6) { remember(null); $('mine').innerHTML = `<p class="mute">Faltan ${6 - pick.length} número${6 - pick.length === 1 ? '' : 's'}.</p>`; return; }
@@ -343,6 +358,7 @@ function renderMine() {
     <p>${multi(six) ? `De los seis números de cada sorteo, cuántos estaban entre tus ${six.length}. ` : ''}Seis aciertos: <b>${r.hits[6]}</b> · cinco: <b>${r.hits[5]}</b> · cuatro: <b>${r.hits[4]}</b> · tres: <b>${r.hits[3]}</b> · dos: <b>${fmt(r.hits[2])}</b> · ninguno: <b>${fmt(r.hits[0])}</b></p>
     <p id="minewon">${wonSay(M.prizeHistory(draws, pools, six))}</p>
     <p>Tu mejor sorteo fue el <b>${d[0]}</b> (${fecha(d[1])}), con ${r.best.k} acierto${r.best.k === 1 ? '' : 's'}:</p>${balls(d[2], six)}
+${otrasHistSay(six)}
     <p>En el último sorteo (${newest[0]}, ${fecha(newest[1])}): <b>${six.filter((x) => newest[2].includes(x)).length}</b> ${deTus(six)}.</p>
     <p class="mute">Tres o más en ${pct(three / r.tot, 2)} de los sorteos. ${multi(six) ? `Cualquier combinación de ${six.length} números ronda lo mismo, y cuesta ${fmt(C)} boletos.` : 'Cualquier boleto ronda lo mismo.'}</p>
     <div class="row"><button id="share">Compartir mis números</button></div>
