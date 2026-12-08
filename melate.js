@@ -40,6 +40,13 @@
              three: (hits[3] + hits[4] + hits[5] + hits[6]) / tot, expected: 36 / N };
   }
 
+  // A side game's history (draws.js `historia`: [first draw, [six, ...]]) as rows shaped like
+  // Melate's, [number, date, six], so `replay` plays a strategy on that game's OWN past draws.
+  function otraDraws(H, draws) {
+    if (!H || !H.length) return [];
+    return H[1].map((six, i) => [H[0] + i, (draws[H[0] + i - 1] || [])[1], six]);
+  }
+
   function freq(hist, N, last) {
     const c = new Array(N + 1).fill(0);
     for (const d of last ? hist.slice(-last) : hist) for (const x of d[2]) c[x]++;
@@ -271,6 +278,6 @@
     return { list: out, slot: Math.min(i, list.length) };
   }
 
-  const api = { prize, recent, combos, prizeMulti, prizeOtraMulti, best6, MAXNUMS, PRIZES, OTRAS, prizeOtra, prizeHistory, otraHistory, parseTicket, parseTickets, keepTicket, MAXBOLETOS, schedule, bolsa, juegos, comb, poolOf, repeats, expectedRepeats, replay, STRATEGIES, myTicket, hasConsecutive, pConsecutive, freq, sameBall };
+  const api = { prize, recent, combos, prizeMulti, prizeOtraMulti, best6, MAXNUMS, PRIZES, OTRAS, prizeOtra, prizeHistory, otraHistory, otraDraws, parseTicket, parseTickets, keepTicket, MAXBOLETOS, schedule, bolsa, juegos, comb, poolOf, repeats, expectedRepeats, replay, STRATEGIES, myTicket, hasConsecutive, pConsecutive, freq, sameBall };
   if (typeof module !== 'undefined') module.exports = api; else root.Melate = api;
 })(this);
