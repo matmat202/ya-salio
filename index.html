@@ -60,6 +60,12 @@
   #latestmine .draw { margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
   #latestmine .b { width:32px; height:32px; font-size:.9rem; }
   #latestmine .prize { margin:8px 0 0; font-weight:600; }
+  #cobrar { margin-top:8px; font-size:.92rem; flex-basis:100%; }
+  #cobrar summary { cursor:pointer; }
+  #cobrar ul { margin:6px 0 0; padding-left:18px; }
+  #cobrar li { margin:2px 0; }
+  #cobrar .vence { color:var(--mute); white-space:nowrap; }
+  #cobrar li.pronto .vence { color:var(--warn); font-weight:600; }
   #recent { margin-top:8px; font-size:.92rem; flex-basis:100%; }
   #recent summary { cursor:pointer; }
   #recent table { border-collapse:collapse; margin-top:6px; width:100%; max-width:380px; }
@@ -257,7 +263,7 @@ function remember(six) {
   if (six && tapped) { const r = M.keepTicket(saved, slot, six); if (r.slot >= 0) { saved = r.list; slot = r.slot; persist(); } }
   if (six || /boleto=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + (six ? '#boleto=' + key6(six) : ''));
   $('latestmine').innerHTML = (six ? `<div class="draw"><div class="when"><b>Tus números: ${prizeLine(six)}</b>
-    <a href="#mine" onclick="document.getElementById('mine').scrollIntoView({ behavior: 'smooth' }); return false">ver en todos los sorteos</a></div>${balls(six, newest[2], newest[4])}${prizeSay(six)}${otrasSay(six)}${recentSay(six)}</div>` : '')
+    <a href="#mine" onclick="document.getElementById('mine').scrollIntoView({ behavior: 'smooth' }); return false">ver en todos los sorteos</a></div>${balls(six, newest[2], newest[4])}${prizeSay(six)}${otrasSay(six)}${cobrarSay(six)}${recentSay(six)}</div>` : '')
     + otrosSay(six);
   renderBoletos(six);
 }
@@ -306,6 +312,30 @@ function recentSay(six) {
       r.cat ? (r.amount ? pesos(r.amount) : `${r.cat}.ª cat.`) : '—'}</td>${G.length ? cell(r.otras) : ''}</tr>`).join('')}</table>
     ${G.length ? '<p class="mute">Rev. y Rvta.: aciertos en Revancha y Revanchita, si los jugaste. Revanchita solo paga los seis.</p>' : ''}${
       multi(six) ? `<p class="mute">Aciertos entre tus ${six.length} números; el premio suma tus ${nComb(six)} combinaciones.</p>` : ''}</details>`;
+}
+// A prize is claimable for 60 days after its draw (about 26 draws), so the strip of ten misses
+// most of what a ticket may still collect: this block lists every draw in that window where the
+// six won in any game, the soonest to lapse first, with its last day. The side games come from
+// `historia` (every draw), not OTRAS (the newest ten).
+const OTRASCOBRO = Object.fromEntries(Object.keys(OTRAS).map((g) => [g, M.otraDraws((window.MELATE.historia || {})[g], draws).slice(-40)]));
+const COBRO_URL = 'https://www.loterianacional.gob.mx/Melate/Melate';
+const diasEntre = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5);
+const vence = (iso) => { const q = diasEntre(hoy, iso);
+  return q === 0 ? 'vence hoy' : q === 1 ? 'vence mañana' : q <= 7 ? `vence en ${q} días` : `hasta el ${Number(iso.slice(8))} ${MES3[Number(iso.slice(5, 7)) - 1]}`; };
+function cobrarSay(six) {
+  const C = M.cobrables(draws, six, hoy, OTRASCOBRO), mu = multi(six);
+  if (!C.n) return '';
+  const desde = `${Number(C.desde.slice(8))} ${MES3[Number(C.desde.slice(5, 7)) - 1]}`;
+  if (!C.rows.length) return `<p class="mute" id="cobrar">Nada por cobrar: en los ${C.n} sorteos desde el ${desde} (un premio se cobra hasta 60 días después), estos números no ganaron nada.</p>`;
+  const what = (p, ord) => (mu ? [p.pesos ? pesos(p.pesos) : '', p.big ? `${p.big} de premio variable` : ''].filter(Boolean).join(' más ')
+    : p.amount ? pesos(p.amount) : `${p.cat}.${ord} ${ord === 'ª' ? 'categoría' : 'lugar'}`);
+  const row = (r) => { const q = diasEntre(hoy, r.vence);
+    const parts = [r.cat ? `Melate ${what(r, 'ª')}` : '', ...Object.keys(OTRASCOBRO).map((g) => (r.otras[g] && r.otras[g].cat ? `${NOMBRE[g]} ${what(r.otras[g], 'º')}` : ''))].filter(Boolean);
+    return `<li${q <= 7 ? ' class="pronto"' : ''}><b>${r.draw[0]}</b> ${corta(r.draw[1])}: ${parts.join(' · ')} <span class="vence">${vence(r.vence)}</span></li>`; };
+  const k = C.rows.length, first = C.rows[0];
+  return `<details id="cobrar"><summary><b>Todavía puedes cobrar ${k === 1 ? 'un premio' : `${k} premios`}</b>${C.pesos ? ` (${pesos(C.pesos)}${C.big ? ', más uno grande' : ''})` : C.big ? ' (de los grandes)' : ''}, si jugaste esos sorteos: un premio se cobra hasta 60 días después. ${k === 1 ? 'Ese' : 'El primero'} ${vence(first.vence)}.</summary>
+    <ul>${C.rows.map(row).join('')}</ul>
+    <p class="mute">Los ${C.n} sorteos desde el ${desde}${Object.keys(OTRASCOBRO).length ? '; Revancha y Revanchita cuentan solo si las jugaste' : ''}. Hasta $9,999.99 se cobra en cualquier expendio, con el boleto: <a href="${COBRO_URL}">cómo cobrar</a>.</p></details>`;
 }
 // the same six in tonight's Revancha and Revanchita: a ticket that paid $30 plays all three
 function otrasSay(six) {

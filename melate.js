@@ -226,6 +226,24 @@
              otrasWon: owon.length, otrasPesos: owon.reduce((s, p) => s + pz(p), 0), otrasBig: owon.some(bg) };
   }
 
+  // A prize can be claimed for 60 calendar days after its draw ("60 días naturales posteriores a
+  // la celebración de cada Sorteo", loterianacional.gob.mx/Home/FAQ, read 2026-12-09): about 26
+  // draws, more than the last-10 strip shows. Every draw still inside that window where the
+  // ticket won something in any game, oldest (soonest to lapse) first, each with `vence`, its last
+  // day. `otras` must hold the side games' rows for the whole window (otraDraws over `historia`),
+  // not the newest ten. `pesos` sums the fixed prizes of all three games.
+  const COBRO_DIAS = 60;
+  const addDays = (iso, n) => { const t = new Date(iso + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  function cobrables(draws, six, hoyIso, otras, dias = COBRO_DIAS) {
+    let n = 0;
+    while (n < draws.length && addDays(draws[draws.length - 1 - n][1], dias) >= hoyIso) n++;
+    if (!n) return { n, desde: null, rows: [], pesos: 0, big: false };   // recent(.., 0) would be slice(-0): every draw
+    const R = recent(draws, six, n, otras);
+    const rows = R.rows.filter((r) => r.cat || Object.values(r.otras).some((p) => p && p.cat))
+      .map((r) => ({ ...r, vence: addDays(r.draw[1], dias) })).reverse();
+    return { n, desde: draws[draws.length - n][1], rows, pesos: R.pesos + R.otrasPesos, big: R.big || R.otrasBig };
+  }
+
   // A ticket in every draw of a side game (draws.js `historia`: [first draw, [six, ...]]) it could
   // have been played in: hits as myTicket, its best draw dated from Melate's row of the same
   // number, and how many draws pay something under the game's table today (a múltiple's best
@@ -278,6 +296,6 @@
     return { list: out, slot: Math.min(i, list.length) };
   }
 
-  const api = { prize, recent, combos, prizeMulti, prizeOtraMulti, best6, MAXNUMS, PRIZES, OTRAS, prizeOtra, prizeHistory, otraHistory, otraDraws, parseTicket, parseTickets, keepTicket, MAXBOLETOS, schedule, bolsa, juegos, comb, poolOf, repeats, expectedRepeats, replay, STRATEGIES, myTicket, hasConsecutive, pConsecutive, freq, sameBall };
+  const api = { prize, recent, cobrables, addDays, COBRO_DIAS, combos, prizeMulti, prizeOtraMulti, best6, MAXNUMS, PRIZES, OTRAS, prizeOtra, prizeHistory, otraHistory, otraDraws, parseTicket, parseTickets, keepTicket, MAXBOLETOS, schedule, bolsa, juegos, comb, poolOf, repeats, expectedRepeats, replay, STRATEGIES, myTicket, hasConsecutive, pConsecutive, freq, sameBall };
   if (typeof module !== 'undefined') module.exports = api; else root.Melate = api;
 })(this);
