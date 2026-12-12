@@ -96,7 +96,7 @@
     for (const d of above) { const r = runs[runs.length - 1]; if (r && d[0] === r[r.length - 1][0] + 1) r.push(d); else runs.push([d]); }
     const lastReset = resets[resets.length - 1];
     return { N, odds, price, breakEven, last, next: last[0] + 1, peakDraw: peak[0] + 1, perTicket: last[3] / odds, above, runs, peak, resets,
-             everyDraws: m.length / resets.length, sinceReset: lastReset ? last[0] - lastReset[0] : null, lastReset, lastWon: won[won.length - 1],
+             everyDraws: m.length / resets.length, sinceReset: lastReset ? draws[draws.length - 1][0] - lastReset[0] : null, lastReset, lastWon: won[won.length - 1],
              medianRise: rises[Math.floor(rises.length / 2)], series: m.map((d) => [d[0], d[3]]) };
   }
 
@@ -104,6 +104,12 @@
   // bolsa()) and every side game whose newest draw the page holds (hoy: game -> its newest row
   // [n, date, six, bolsa]; lineas: build.py's per-game stretches above the line). A side game
   // with no bolsa today is left out rather than read as $0. `total` is the whole ticket.
+  // Each side game's row for the SAME draw as Melate's bolsa (B.last): a draw topped up from the
+  // results page (build.py `recientes`) has no bolsa yet, and taking the newest row would drop
+  // the game from the table. otras: game -> its rows [n, date, six, bolsa].
+  function bolsaRows(B, otras) {
+    return Object.fromEntries(Object.entries(otras).map(([g, rows]) => [g, rows.find((r) => r[0] === B.last[0])]).filter(([, r]) => r));
+  }
   function juegos(B, hoy, lineas) {
     const rows = [{ game: 'melate', price: B.price, bolsa: B.last[3], perTicket: B.perTicket, breakEven: B.breakEven, runs: B.runs.map((r) => [r[0][0], r[r.length - 1][0], r.length]) }];
     for (const [g, r] of Object.entries(hoy)) {
@@ -296,6 +302,6 @@
     return { list: out, slot: Math.min(i, list.length) };
   }
 
-  const api = { prize, recent, cobrables, addDays, COBRO_DIAS, combos, prizeMulti, prizeOtraMulti, best6, MAXNUMS, PRIZES, OTRAS, prizeOtra, prizeHistory, otraHistory, otraDraws, parseTicket, parseTickets, keepTicket, MAXBOLETOS, schedule, bolsa, juegos, comb, poolOf, repeats, expectedRepeats, replay, STRATEGIES, myTicket, hasConsecutive, pConsecutive, freq, sameBall };
+  const api = { bolsaRows, prize, recent, cobrables, addDays, COBRO_DIAS, combos, prizeMulti, prizeOtraMulti, best6, MAXNUMS, PRIZES, OTRAS, prizeOtra, prizeHistory, otraHistory, otraDraws, parseTicket, parseTickets, keepTicket, MAXBOLETOS, schedule, bolsa, juegos, comb, poolOf, repeats, expectedRepeats, replay, STRATEGIES, myTicket, hasConsecutive, pConsecutive, freq, sameBall };
   if (typeof module !== 'undefined') module.exports = api; else root.Melate = api;
 })(this);

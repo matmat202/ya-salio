@@ -459,7 +459,11 @@ const chart = (() => {
 })();
 // the same panel for the whole $30 ticket: Revancha and Revanchita have their own bolsas, and
 // the Revanchita's, $5 against the same 1 in 32 million, is the one that crosses its line
-const J = M.juegos(B, Object.fromEntries(Object.keys(OTRAS).map((g) => [g, otraHoy(g)])), window.MELATE.lineas || {});
+const J = M.juegos(B, M.bolsaRows(B, OTRAS), window.MELATE.lineas || {});
+// the bolsa's own draw may already be on the page (topped up from the results page, which has
+// no bolsas): then it is that draw's, in the past, and dated from its row, not from S.missed
+const enPagina = draws.find((d) => d[0] === B.next);
+const pasado = enPagina || jugado;
 const juegosTxt = J.rows.length < 2 ? '' : (() => {
   const nom = (g) => NOMBRE[g] || 'Melate', up = J.rows.filter((r) => r.above && r.game !== 'melate');
   const CON = { revancha: 'el Melate', revanchita: 'el Melate y la Revancha' };   // loterianacional.gob.mx: $15, $25, $30
@@ -469,11 +473,15 @@ const juegosTxt = J.rows.length < 2 ? '' : (() => {
   <p>Juegan con los mismos seis números, cada una con su propia bolsa y la misma probabilidad de 1 entre ${fmt(B.odds)}.</p>
   <div class="tscroll" tabindex="0" role="group" aria-label="Precio, bolsa y premio promedio de cada juego"><table><tr class="h"><td></td><td>cuesta</td><td>bolsa</td><td>trae en promedio</td></tr>${J.rows.map((r) =>
     `<tr${r.above ? ' class="arriba"' : ''}><td>${nom(r.game)}</td><td>${r.game === 'melate' ? '' : '+'}$${r.price}</td><td>$${(r.bolsa / 1e6).toLocaleString('es-MX', { maximumFractionDigits: 1 })} mill.</td><td>${peso(r.perTicket)}</td></tr>`).join('')}</table></div>
-  ${up.map((r) => `<p><b>${jugado ? `En el sorteo ${B.next} la bolsa de la ${nom(r.game)} estaba` : `Hoy la bolsa de la ${nom(r.game)} está`} arriba de su línea</b> (${mill(r.breakEven)}): sus $${r.price} ${jugado ? 'traían' : 'traen'} ${peso(r.perTicket)} de premio mayor en promedio.
+  ${up.map((r) => `<p><b>${pasado ? `En el sorteo ${B.next} la bolsa de la ${nom(r.game)} estaba` : `Hoy la bolsa de la ${nom(r.game)} está`} arriba de su línea</b> (${mill(r.breakEven)}): sus $${r.price} ${pasado ? 'traían' : 'traen'} ${peso(r.perTicket)} de premio mayor en promedio.
     Desde ${yr(r.desde[0])} ha pasado ${veces(r)}${r.runs.length > 1 ? `, esta vez desde el sorteo ${r.runs[r.runs.length - 1][0]} (${r.runs[r.runs.length - 1][2]} sorteos)` : ''}; la más alta fue de ${mill(r.peak[2])}, en ${yr(r.peak[0])}.</p>`).join('')}
-  <p>${up.length ? `Pero no se venden solas: ${up.map((r) => `la ${nom(r.game)} solo junto con ${CON[r.game]}`).join(', y ')}. ` : `${jugado ? `En el sorteo ${B.next} ninguna pasaba` : 'Hoy ninguna pasa'} su línea (${J.rows.filter((r) => r.game !== 'melate').map((r) => `${nom(r.game)}: ${mill(r.breakEven)}`).join('; ')}). `}El boleto completo de $${J.price} ${jugado ? 'traía' : 'trae'} ${peso(J.total)} de premio mayor en promedio.</p></div>`;
+  <p>${up.length ? `Pero no se venden solas: ${up.map((r) => `la ${nom(r.game)} solo junto con ${CON[r.game]}`).join(', y ')}. ` : `${pasado ? `En el sorteo ${B.next} ninguna pasaba` : 'Hoy ninguna pasa'} su línea (${J.rows.filter((r) => r.game !== 'melate').map((r) => `${nom(r.game)}: ${mill(r.breakEven)}`).join('; ')}). `}El boleto completo de $${J.price} ${pasado ? 'traía' : 'trae'} ${peso(J.total)} de premio mayor en promedio.</p></div>`;
 })();
-$('bolsa').innerHTML = `<p>${jugado
+$('bolsa').innerHTML = `<p>${enPagina
+  ? `La bolsa del sorteo <b>${B.next}</b>, el del ${dia(enPagina[1])} ${fecha(enPagina[1])}, era de <b>${mill(B.last[3])}</b>
+  (la del sorteo que sigue todavía no viene en el histórico oficial; está en <a href="${OFICIAL}">la Lotería Nacional</a>).
+  Con una probabilidad de 1 entre ${fmt(B.odds)}, cada boleto de $${PRECIO} traía, en promedio:`
+  : jugado
   ? `La bolsa del sorteo <b>${B.next}</b>, que ya se jugó el ${dia(S.missed[0])} ${fecha(S.missed[0])}, era de <b>${mill(B.last[3])}</b>
   (esta página todavía no tiene ese resultado ni la bolsa de hoy; los dos están en <a href="${OFICIAL}">la Lotería Nacional</a>).
   Con una probabilidad de 1 entre ${fmt(B.odds)}, cada boleto de $${PRECIO} traía, en promedio:`
